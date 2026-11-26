@@ -48,14 +48,63 @@ Settings load from `backend/.env` (see `app/core/config.py`). The file is git-ig
 - Load `JWT_SECRET_KEY` from the environment or a secrets manager, not a file.
 - Add tests for register, login, and the 401/403/409 paths.
 
-## Planned resources
+## Planned API
 
-Not built yet, listed for reference:
+Build in this order, since each step depends on the previous one. Every route except the exercise catalog is scoped to the logged-in user. Another user's IDs return 404.
 
-- Sets
-- Workouts
-- Workout_exercises
-- Workout_routine
-- Exercises
-- Routines
-- Routine_exercises
+### 1. Exercises
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/exercises` | List the exercise catalog |
+| POST | `/exercises` | Add an exercise (only if users can create their own) |
+
+### 2. Routines
+
+Reusable templates. A routine is never changed by a workout.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/routines` | Create a routine |
+| GET | `/routines` | List your routines |
+| GET | `/routines/{routine_id}` | One routine, with its exercises in order |
+| PATCH | `/routines/{routine_id}` | Rename |
+| DELETE | `/routines/{routine_id}` | Delete |
+| POST | `/routines/{routine_id}/exercises` | Add an exercise at a position |
+| PATCH | `/routines/{routine_id}/exercises/{routine_exercise_id}` | Change an exercise's position |
+| DELETE | `/routines/{routine_id}/exercises/{routine_exercise_id}` | Remove an exercise |
+
+### 3. Workouts
+
+One session. Starting a workout from a routine copies its exercises in, so later routine edits don't change past workouts.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/workouts` | Start a workout. Body: `name`, optional `routine_id`. Sets `started_at`. |
+| GET | `/workouts` | List your workouts |
+| GET | `/workouts/{workout_id}` | One workout, with its exercises and sets |
+| POST | `/workouts/{workout_id}/finish` | Sets `ended_at` |
+| DELETE | `/workouts/{workout_id}` | Delete |
+
+### 4. Workout exercises
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/workouts/{workout_id}/exercises` | Add an exercise to a workout |
+| PATCH | `/workouts/{workout_id}/exercises/{workout_exercise_id}` | Change an exercise's position |
+| DELETE | `/workouts/{workout_id}/exercises/{workout_exercise_id}` | Remove an exercise |
+
+### 5. Sets
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/workout-exercises/{workout_exercise_id}/sets` | Log a set (weight, reps, rir) |
+| PATCH | `/sets/{set_id}` | Edit a set |
+| DELETE | `/sets/{set_id}` | Delete a set |
+
+### Open decisions
+
+- Should finishing a workout block further edits to it?
+- Should `POST /workouts` without a `routine_id` be allowed?
+- Is the exercise catalog shared, or can users add their own?
+- Routine names should be unique per user, not across all users.

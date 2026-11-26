@@ -1,0 +1,31 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import TYPE_CHECKING
+from uuid import UUID, uuid4
+
+from app.db.base import Base
+from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:
+    from app.db.models.workout_exercises import WorkoutExercises
+
+
+class Sets(Base):
+    __tablename__ = "sets"
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    workout_exercise_id: Mapped[UUID] = mapped_column(
+        Uuid, ForeignKey("workout_exercises.id")
+    )
+    weight: Mapped[Decimal] = mapped_column(Numeric(6, 2))
+    reps: Mapped[int] = mapped_column(Integer)
+    rir: Mapped[int | None] = mapped_column(Integer, default=None)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+    workout_exercise: Mapped["WorkoutExercises"] = relationship(back_populates="sets")

@@ -17,6 +17,3 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
-
-
-# learn migrations by adding in password resets with an updated_at field
