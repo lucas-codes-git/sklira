@@ -1,11 +1,14 @@
+from pathlib import Path
 from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+BACKEND_DIR = Path(__file__).resolve().parents[2]
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=BACKEND_DIR / ".env",
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -17,4 +20,4 @@ class Settings(BaseSettings):
     DEV_DB_URL: str
 
 
-settings = Settings()
+settings = Settings()  # pyright: ignore[reportCallIssue]

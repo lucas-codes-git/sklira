@@ -31,6 +31,6 @@ class Sets(Base):
     workout_exercise: Mapped["WorkoutExercises"] = relationship(back_populates="sets")
 
     __table_args__ = (
-        CheckConstraint("weight > 0", name="ck_sets_weight_positive"),
-        CheckConstraint("reps > 0", name="ck_sets_reps_positive"),
+        CheckConstraint("weight >= 0", name="ck_sets_weight_zero_or_positive"),
+        CheckConstraint("reps >= 0", name="ck_sets_reps_zero_or_positive"),
     )

@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 
 import uvicorn
-from app.api.routes import auth_router, users_router
+from app.api.routes import auth_router, routines_router, users_router, workouts_router
 from app.db.session import create_db_and_tables
 from fastapi import FastAPI
 
@@ -15,6 +15,8 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 app.include_router(router=users_router)
 app.include_router(router=auth_router)
+app.include_router(router=routines_router)
+app.include_router(router=workouts_router)
 
 
 if __name__ == "__main__":
