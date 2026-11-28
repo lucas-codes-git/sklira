@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from app.db.base import Base
-from sqlalchemy import DateTime, ForeignKey, Integer, Numeric, Uuid
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
@@ -16,7 +16,7 @@ class Sets(Base):
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     workout_exercise_id: Mapped[UUID] = mapped_column(
-        Uuid, ForeignKey("workout_exercises.id")
+        Uuid, ForeignKey("workout_exercises.id", ondelete="CASCADE")
     )
     weight: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     reps: Mapped[int] = mapped_column(Integer)
@@ -29,3 +29,8 @@ class Sets(Base):
     )
 
     workout_exercise: Mapped["WorkoutExercises"] = relationship(back_populates="sets")
+
+    __table_args__ = (
+        CheckConstraint("weight > 0", name="ck_sets_weight_positive"),
+        CheckConstraint("reps > 0", name="ck_sets_reps_positive"),
+    )

@@ -1,24 +1,11 @@
 from uuid import UUID
 
-from app.db.models import Routines, User
-from app.schemas.routines import RoutineCreate, RoutineUpdate
+from app.db.models import Exercises, RoutineExercises, Routines, User
+from app.schemas.routines import RoutineCreate, RoutineExerciseCreate, RoutineUpdate
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-
-# Reusable templates. A routine is never changed by a workout.
-#
-#| Method | Path | Purpose |
-#|---|---|---|
-#| POST | `/routines` | Create a routine |
-#| GET | `/routines` | List your routines |
-#| GET | `/routines/{routine_id}` | One routine, with its exercises in order |
-#| PATCH | `/routines/{routine_id}` | Rename |
-#| DELETE | `/routines/{routine_id}` | Delete |
-#| POST | `/routines/{routine_id}/exercises` | Add an exercise at a position |
-#| PATCH | `/routines/{routine_id}/exercises/{routine_exercise_id}` | Change an exercise's position |
-#| DELETE | `/routines/{routine_id}/exercises/{routine_exercise_id}` | Remove an exercise |
 
 
 async def create_routine(
@@ -100,6 +87,10 @@ async def update_routine_name(
     routine.name = data.name
     try:
         await session.commit()
+
+    # race condition protection
+    # for cases where 2 requests for a name change go in at the same time
+    # user double clicks "save" or two tabs open at the same time, slow response retry
     except IntegrityError:
         await session.rollback()
         raise HTTPException(
@@ -108,3 +99,71 @@ async def update_routine_name(
         )
     await session.refresh(routine)
     return routine
+
+
+async def delete_routine(session: AsyncSession, user: User, routine_id: UUID) -> None:
+    routine = get_routine(session, user, routine_id)
+
+    await session.delete(routine)
+    await session.commit()
+
+
+async def add_exercise_to_routine(
+    session: AsyncSession, user: User, routine_id: UUID, data: RoutineExerciseCreate
+) -> RoutineExercises:
+    await get_routine(session, user, routine_id)
+
+    exercise = await session.execute(
+        select(Exercises.id).where(
+            Exercises.id == data.exercise_id,
+            or_(Exercises.user_id.is_(None), Exercises.user_id == user.id),
+        )
+    )
+
+    if exercise.first() is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No exercise found with id: {data.exercise_id}",
+        )
+
+    routine_exercise = RoutineExercises(
+        routine_id=routine_id,
+        exercise_id=data.exercise_id,
+        position=data.position,
+    )
+
+    session.add(routine_exercise)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Position {data.position} is already taken in this routine",
+        )
+    await session.refresh(routine_exercise)
+    return routine_exercise
+
+
+async def remove_exercise_from_routine(
+    session: AsyncSession, user: User, routine_id: UUID, routine_exercise_id: UUID
+) -> None:
+    await get_routine(session, user, routine_id)
+
+    result = await session.execute(
+        select(RoutineExercises).where(
+            RoutineExercises.id == routine_exercise_id,
+            RoutineExercises.routine_id == routine_id,
+        )
+    )
+
+    routine_exercise = result.scalar_one_or_none()
+
+    if routine_exercise is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Could not find an exercise in this routine with that id",
+        )
+
+    await session.delete(routine_exercise)
+    await session.commit()
