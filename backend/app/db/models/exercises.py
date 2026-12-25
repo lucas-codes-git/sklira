@@ -1,9 +1,13 @@
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from app.db.base import Base
 from sqlalchemy import DateTime, ForeignKey, Index, String, Uuid, text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+if TYPE_CHECKING:
+    from app.db.models.muscle_groups import ExerciseMuscleGroups
 
 
 class Exercises(Base):
@@ -34,4 +38,10 @@ class Exercises(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
+    )
+
+    muscle_targets: Mapped[list["ExerciseMuscleGroups"]] = relationship(
+        back_populates="exercise",
+        cascade="all, delete-orphan",
+        order_by="ExerciseMuscleGroups.muscle_group_id",
     )

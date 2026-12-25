@@ -1,5 +1,5 @@
 from app.core.config import settings
-from app.db.base import Base
+from app.db.migrate import apply_migrations
 from app.db.models import User  # noqa: F401
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -8,8 +8,7 @@ sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
 
 
 async def create_db_and_tables():
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    await apply_migrations(engine)
 
 
 async def get_session():

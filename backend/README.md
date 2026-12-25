@@ -1,6 +1,6 @@
 # Sklira Backend
 
-FastAPI + SQLAlchemy (async) + Pydantic API for a fitness tracker. Users and auth are built; workout logging is next.
+FastAPI + SQLAlchemy (async) + Pydantic API for a fitness tracker. User authentication and the workout logging API are implemented.
 
 ## Status
 
@@ -29,6 +29,8 @@ uv sync
 uv run python -m app.main   # serves on http://localhost:8080
 ```
 
+The app applies numbered SQL migrations on startup. To run them without starting the API, use `uv run python -m app.db.migrate`.
+
 Open http://localhost:8080/docs. To call protected routes, click Authorize and log in with your email and password.
 
 ## Configuration
@@ -43,14 +45,14 @@ Settings load from `backend/.env` (see `app/core/config.py`). The file is git-ig
 
 ## Before production
 
-- Add Alembic migrations. `create_all` on startup doesn't alter existing tables.
+- Back up the database and test SQL migrations against a production-like copy before deployment.
 - Add a production database URL and make the config read it when `ENV=prod`.
 - Load `JWT_SECRET_KEY` from the environment or a secrets manager, not a file.
 - Add tests for register, login, and the 401/403/409 paths.
 
 ## Database
 
-The app stores six kinds of information. Users own their routines and workouts. Built-in exercises belong to no one and are visible to everyone.
+The app stores users, exercises, muscle groups, routines, workouts, and sets. Users own their routines and workouts. Built-in exercises and muscle groups are shared.
 
 How the tables connect:
 
@@ -82,12 +84,14 @@ Account holders. Owns everything else.
 ### Exercises
 
 The exercise catalog. Built-in exercises are shared by everyone. Users can add their own, visible only to them.
+Migration `002_builtin_exercises.sql` seeds the shared starter catalog and muscle targets. Shared exercises have `user_id = NULL`; user-created exercises belong to their creator. `GET /exercises` returns both shared exercises and the signed-in user's own exercises.
 
 | Field | What it holds | Rules |
 |---|---|---|
 | `id` | Unique identifier | Created automatically |
 | `user_id` | Who created it | Empty means built-in. Otherwise it's the creator |
 | `name` | Exercise name | Up to 100 characters. Built-in names must be unique across the catalog. A user's own names must be unique among their exercises. |
+| `muscle_targets` | Muscle groups the exercise works | Each target is marked `primary` or `secondary`. |
 | `created_at` / `updated_at` | When it was created and last changed | Set automatically |
 
 ### Routines
@@ -150,29 +154,32 @@ One set of an exercise: a single run of reps with a weight.
 | `weight` | Weight lifted | Above 0. Up to 9,999.99. Unit not yet set |
 | `reps` | Repetitions | Whole number above 0 |
 | `rir` | Reps in reserve (how many more the lifter could have done) | Optional whole number. No limit set yet |
+| `set_type` | Kind of set | `warmup`, `working` (default), or `failure` |
 | `created_at` / `updated_at` | When it was logged and last changed | Set automatically |
 
-## Planned API
+## API reference
 
-Build in this order. Each step depends on the ones above it, so don't skip ahead. Every route except the exercise catalog is scoped to the logged-in user. Another user's IDs return 404.
+The endpoints below are implemented. All endpoints require authentication. Routine and workout data is scoped to the signed-in user; IDs belonging to another user return 404. The exercise catalog returns shared exercises and exercises owned by the signed-in user.
 
 1. **Exercise catalog:** list exercises, create your own, and delete one of yours (409 if a routine or workout still uses it). Routines need exercises to exist first.
 2. **Routines:** create, list, get one (with exercises in order), rename, delete, add an exercise, and remove an exercise. Workouts can copy from routines, so these come first.
 3. **Workouts:** start one (from a routine or as a one-off), list, get one, and delete. A workout needs a routine to copy from, but one-offs don't.
 4. **Workout exercises:** add an exercise to a workout, swap two exercises, and remove one. Swaps only work on the session, so they come after workouts exist.
-5. **Finish a workout:** set `ended_at` and choose whether to save the order to the routine. This locks the session's exercises, so it comes after swaps.
+5. **Finish a workout:** set `ended_at` and choose whether to save the order to the routine. This locks the session's exercises and sets, so it comes after swaps.
 6. **Save a workout as a routine:** turns a finished one-off into a routine. It depends on finishing, so it comes after step 5.
-7. **Sets:** log, edit, and delete sets on a workout exercise. Sets depend on workout exercises.
-8. **Ownership tests:** check that every route returns 404 for another user's IDs and that the constraints reject bad data. Do this before Alembic and production.
-
-The sections below are the reference for each step.
+7. **Sets:** log, edit, and delete sets on a workout exercise. Set type is `warmup`, `working`, or `failure`.
+Routines copy their exercises into new workouts. Finished workouts cannot be edited; when finishing one, the client can choose whether to save its exercise order back to the source routine.
 
 ### 1. Exercises
 
 | Method | Path | Purpose |
 |---|---|---|
 | GET | `/exercises` | List the exercise catalog |
-| POST | `/exercises` | Add an exercise (only if users can create their own) |
+| GET | `/exercises/{exercise_id}` | Get an exercise and its muscle targets |
+| POST | `/exercises` | Add an exercise with optional primary/secondary muscle targets |
+| PATCH | `/exercises/{exercise_id}` | Rename an exercise or change its muscle targets |
+| DELETE | `/exercises/{exercise_id}` | Delete one of your exercises (409 if it is in a routine or workout) |
+| GET | `/muscle-groups` | List the shared muscle-group catalog |
 
 ### 2. Routines
 
@@ -217,6 +224,29 @@ One session. Starting a workout from a routine copies its exercises in, so later
 | PATCH | `/sets/{set_id}` | Edit a set |
 | DELETE | `/sets/{set_id}` | Delete a set |
 
-### Open decisions
+## Future plan: training analytics
 
-None right now.
+The mobile-first workout tracker and workout logging API are implemented. The next
+feature is user-scoped training analytics, using the same authenticated backend.
+
+### Backend work
+
+- Decide how weight units are represented (a user preference or a unit stored with each set) before calculating or comparing volume.
+- Add user-scoped analytics services, response schemas, and read-only endpoints. Possible starting points:
+  - `GET /analytics/overview?from=&to=` for workout count, training frequency, duration, and volume over a date range.
+  - `GET /analytics/exercises/{exercise_id}?from=&to=` for exercise history, performance trends, and personal records.
+- Define each metric precisely, including how volume is calculated, what counts as a personal record, and how unfinished workouts are treated.
+- Keep stored timestamps in UTC and define how date ranges map to the user's local time.
+- Test date ranges, empty history, incomplete workouts, unit handling, and user ownership.
+
+### Frontend work
+
+- Add a desktop analytics dashboard that requests aggregates from the backend and presents trends and records in charts.
+- Decide whether gym use needs offline support.
+
+### Decisions for analytics
+
+- Weight-unit strategy and supported units.
+- Exact volume and personal-record definitions.
+- User time zone and date-range behavior.
+- Responsive web app/PWA versus separate mobile and desktop clients; offline requirements.

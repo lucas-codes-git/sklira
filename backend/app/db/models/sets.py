@@ -4,7 +4,15 @@ from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from app.db.base import Base
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, Uuid
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 if TYPE_CHECKING:
@@ -21,6 +29,9 @@ class Sets(Base):
     weight: Mapped[Decimal] = mapped_column(Numeric(6, 2))
     reps: Mapped[int] = mapped_column(Integer)
     rir: Mapped[int | None] = mapped_column(Integer, default=None)
+    set_type: Mapped[str] = mapped_column(
+        String(10), default="working", server_default="working"
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
@@ -33,4 +44,8 @@ class Sets(Base):
     __table_args__ = (
         CheckConstraint("weight >= 0", name="ck_sets_weight_zero_or_positive"),
         CheckConstraint("reps >= 0", name="ck_sets_reps_zero_or_positive"),
+        CheckConstraint(
+            "set_type IN ('warmup', 'working', 'failure')",
+            name="ck_sets_set_type",
+        ),
     )
