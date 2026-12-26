@@ -56,7 +56,7 @@ async def apply_migrations(engine: AsyncEngine) -> None:
 
 
 async def main() -> None:
-    engine = create_async_engine(settings.DEV_DB_URL)
+    engine = create_async_engine(settings.DB_URL)
     try:
         await apply_migrations(engine)
     finally:

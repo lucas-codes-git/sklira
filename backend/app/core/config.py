@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: str
     JWT_ALGORITHM: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int
-    DEV_DB_URL: str
+    DB_URL: str
 
 
 settings = Settings()  # pyright: ignore[reportCallIssue]

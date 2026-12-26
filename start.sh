@@ -46,16 +46,16 @@ from urllib.parse import quote, unquote, urlparse
 
 database_url = None
 for line in Path(sys.argv[1]).read_text(encoding="utf-8").splitlines():
-    if line.startswith("DEV_DB_URL="):
+    if line.startswith("DB_URL="):
         database_url = line.split("=", 1)[1].strip().strip("\"'")
         break
 
 if not database_url:
-    raise SystemExit("DEV_DB_URL is missing from backend/.env")
+    raise SystemExit("DB_URL is missing from backend/.env")
 
 parsed_url = urlparse(database_url)
 if not parsed_url.username or not parsed_url.password or not parsed_url.path.strip("/"):
-    raise SystemExit("DEV_DB_URL must include a user, password, and database name")
+    raise SystemExit("DB_URL must include a user, password, and database name")
 
 user = unquote(parsed_url.username)
 password = unquote(parsed_url.password)

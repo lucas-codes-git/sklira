@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
 from app.api.routes import (
@@ -13,6 +14,9 @@ from app.api.routes import (
 )
 from app.db.session import create_db_and_tables
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 
 
 @asynccontextmanager
@@ -30,6 +34,11 @@ app.include_router(router=routines_router)
 app.include_router(router=workouts_router)
 app.include_router(router=workout_exercises_router)
 app.include_router(router=sets_router)
+app.mount(
+    "/",
+    StaticFiles(directory=STATIC_DIR, html=True, check_dir=False),
+    name="frontend",
+)
 
 
 if __name__ == "__main__":

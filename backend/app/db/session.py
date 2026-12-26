@@ -3,7 +3,7 @@ from app.db.migrate import apply_migrations
 from app.db.models import User  # noqa: F401
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-engine = create_async_engine(settings.DEV_DB_URL)
+engine = create_async_engine(settings.DB_URL)
 sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
 
 

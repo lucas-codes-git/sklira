@@ -35,10 +35,10 @@ Open http://localhost:8080/docs. To call protected routes, click Authorize and l
 
 ## Configuration
 
-Settings load from `backend/.env` (see `app/core/config.py`). The file is git-ignored. Required keys:
+Settings load from `backend/.env` (see `app/core/config.py`). The file is git-ignored. Supported keys:
 
 - `ENV`: `dev` or `prod`
-- `DEV_DB_URL`: SQLAlchemy URL using the `postgresql+psycopg://` driver
+- `DB_URL`: SQLAlchemy URL using the `postgresql+psycopg://` driver
 - `JWT_SECRET_KEY`: long random string, never committed
 - `JWT_ALGORITHM`: for example `HS256`
 - `ACCESS_TOKEN_EXPIRE_MINUTES`: integer
@@ -46,9 +46,13 @@ Settings load from `backend/.env` (see `app/core/config.py`). The file is git-ig
 ## Before production
 
 - Back up the database and test SQL migrations against a production-like copy before deployment.
-- Add a production database URL and make the config read it when `ENV=prod`.
+- Set `DB_URL` to the production database URL in the deployment environment.
 - Load `JWT_SECRET_KEY` from the environment or a secrets manager, not a file.
 - Add tests for register, login, and the 401/403/409 paths.
+
+For a single Render Web Service, use the repository root and `backend/Dockerfile`.
+The Docker build compiles the frontend and serves it from FastAPI on the same
+origin, so the frontend uses relative API paths and does not need CORS.
 
 ## Database
 

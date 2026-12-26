@@ -1,13 +1,13 @@
 services:
   backend:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: sklira-api
     env_file:
       - ./backend/.env
     environment:
-      DEV_DB_URL: ${CONTAINER_DB_URL:?Run start.sh to read backend/.env}
+      DB_URL: ${CONTAINER_DB_URL:?Run start.sh to read backend/.env}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
